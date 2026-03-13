@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "acm-openclaw"
+version = "0.1.0"
+description = "ACM EVP agentic pipeline: ingest → RAG → triage → human-in-the-loop task queue → approval-gated tool execution."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Kevin Toren", email = "kevin@drymail.com" }]
+license = { text = "MIT" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*", "mcp_servers*"]
+exclude = ["Takeout*", "gmail-export*", "mcp_bedrock_kb*", "frontend*", "data*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = [
+  "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
