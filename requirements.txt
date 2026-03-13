@@ -1,0 +1,54 @@
+# runtime — existing gmail_to_qmd/slack_oauth deps kept
+tqdm
+beautifulsoup4
+chardet
+flask
+requests
+python-dotenv
+
+# pipeline
+sqlalchemy>=2.0
+alembic>=1.13
+pydantic>=2.7
+pydantic-settings>=2.3
+python-ulid>=2.2
+pyyaml>=6.0.1
+
+# server
+fastapi>=0.111
+uvicorn[standard]>=0.30
+sse-starlette>=2.1
+httpx>=0.27
+itsdangerous>=2.2
+
+# scheduling / fs-watch
+apscheduler>=3.10
+watchfiles>=0.22
+
+# claude agent sdk + mcp
+claude-agent-sdk>=0.0.20
+mcp>=1.0.0
+anthropic>=0.34
+
+# rag
+chromadb>=0.5
+sentence-transformers>=2.7
+
+# pdf / docs
+pdfminer.six>=20231228
+
+# google
+google-auth>=2.29
+google-auth-oauthlib>=1.2
+google-api-python-client>=2.124
+
+# slack
+slack_sdk>=3.27
+
+# misc
+python-dateutil>=2.9
+croniter>=2.0
+
+# tests
+pytest>=8.2
+pytest-asyncio>=0.23
