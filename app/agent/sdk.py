@@ -222,8 +222,11 @@ def _model_for(role: str, task: dict[str, Any] | None) -> str:
     return settings.model_default
 
 
-def _claude_md() -> str:
-    path = Path(get_settings().root_dir) / ".claude" / "CLAUDE.md"
+def _persona() -> str:
+    """Load the agent-side persona file. Intentionally NOT `.claude/CLAUDE.md` — that path would
+    also be read by the Claude Code harness if someone opens this repo, which would hijack the
+    editor's own system prompt. We keep the persona scoped to the app package."""
+    path = Path(get_settings().root_dir) / "app" / "agent" / "persona.md"
     if not path.exists():
         return ""
     try:
@@ -259,9 +262,9 @@ def build_options(
     context_block = memory_injector.for_role(
         role, task=task, message=message, extra_text=extra_text
     )
-    claude_md = _claude_md()
-    if claude_md:
-        system_prompt = f"{claude_md}\n\n{system_prompt}"
+    persona = _persona()
+    if persona:
+        system_prompt = f"{persona}\n\n{system_prompt}"
     if context_block:
         system_prompt = f"{system_prompt}\n\n{context_block}"
 
