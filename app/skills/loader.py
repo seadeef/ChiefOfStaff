@@ -84,6 +84,11 @@ class Skill:
         v = self.frontmatter.get("inputs_schema") or {}
         return dict(v) if isinstance(v, dict) else {}
 
+    @property
+    def uses_skills(self) -> list[str]:
+        v = self.frontmatter.get("uses_skills") or []
+        return [str(x) for x in v]
+
 
 # ─── public API ──────────────────────────────────────────────────────────
 def skills_root() -> Path:
@@ -125,6 +130,11 @@ def sync_from_disk() -> list[Skill]:
         existing = {row.slug: row for row in db.execute(select(SkillRegistry)).scalars().all()}
         # upsert
         for slug, s in found.items():
+            missing_children = [c for c in s.uses_skills if c not in found]
+            child_warning = (
+                f"uses_skills references unknown slug(s): {', '.join(missing_children)}"
+                if missing_children else None
+            )
             row = existing.get(slug)
             if row is None:
                 row = SkillRegistry(
@@ -135,10 +145,13 @@ def sync_from_disk() -> list[Skill]:
                     source=s.source,
                     schedule_cron=s.schedule,
                     auto_execute_default=s.no_permission,
-                    last_error=None,
+                    uses_skills_json=list(s.uses_skills),
+                    last_error=child_warning,
                 )
                 db.add(row)
                 log.info("skill registered: %s", slug)
+                if child_warning:
+                    log.warning("skill %s: %s", slug, child_warning)
                 _fire_schedule(_row_to_dict(row))
             else:
                 dirty = False
@@ -160,9 +173,14 @@ def sync_from_disk() -> list[Skill]:
                 if row.auto_execute_default != s.no_permission:
                     row.auto_execute_default = s.no_permission
                     dirty = True
+                if list(row.uses_skills_json or []) != list(s.uses_skills):
+                    row.uses_skills_json = list(s.uses_skills)
+                    dirty = True
                 if dirty:
-                    row.last_error = None
+                    row.last_error = child_warning
                     log.info("skill updated: %s", slug)
+                    if child_warning:
+                        log.warning("skill %s: %s", slug, child_warning)
                     _fire_schedule(_row_to_dict(row))
         # delete
         for slug, row in existing.items():
@@ -174,6 +192,17 @@ def sync_from_disk() -> list[Skill]:
     return list(found.values())
 
 
+def _compute_used_by(slugs: Iterable[str], all_rows: Iterable["SkillRegistry"]) -> dict[str, list[str]]:
+    idx: dict[str, list[str]] = {s: [] for s in slugs}
+    for row in all_rows:
+        for child in (row.uses_skills_json or []):
+            if child in idx:
+                idx[child].append(row.slug)
+    for k in idx:
+        idx[k].sort()
+    return idx
+
+
 def get(slug: str) -> Optional[Skill]:
     for p in iter_on_disk():
         if p.parent.name == slug:
@@ -181,10 +210,32 @@ def get(slug: str) -> Optional[Skill]:
     return None
 
 
+def get_with_links(slug: str) -> Optional[dict[str, Any]]:
+    """Return the registry row for `slug`, augmented with `uses` and `used_by` link arrays."""
+    with session_scope() as db:
+        rows = db.execute(select(SkillRegistry)).scalars().all()
+        target = next((r for r in rows if r.slug == slug), None)
+        if target is None:
+            return None
+        used_by_map = _compute_used_by([target.slug], rows)
+        out = _row_to_dict(target)
+        out["uses"] = list(target.uses_skills_json or [])
+        out["used_by"] = list(used_by_map.get(target.slug, []))
+        return out
+
+
 def get_registry() -> list[dict[str, Any]]:
     with session_scope() as db:
         rows = db.execute(select(SkillRegistry).order_by(SkillRegistry.slug)).scalars().all()
-        return [_row_to_dict(r) for r in rows]
+        slugs = [r.slug for r in rows]
+        used_by_map = _compute_used_by(slugs, rows)
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            d = _row_to_dict(r)
+            d["uses"] = list(r.uses_skills_json or [])
+            d["used_by"] = list(used_by_map.get(r.slug, []))
+            out.append(d)
+        return out
 
 
 def delete_on_disk(slug: str) -> bool:
@@ -251,6 +302,7 @@ def _row_to_dict(row: SkillRegistry) -> dict[str, Any]:
         "source": row.source,
         "schedule_cron": row.schedule_cron,
         "auto_execute_default": bool(row.auto_execute_default),
+        "uses_skills": list(row.uses_skills_json or []),
         "last_error": row.last_error,
         "registered_at": row.registered_at.isoformat() if row.registered_at else None,
     }
