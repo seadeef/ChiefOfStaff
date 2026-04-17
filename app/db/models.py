@@ -344,6 +344,7 @@ class SkillRegistry(Base):
     last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     schedule_cron: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     auto_execute_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    uses_skills_json: Mapped[Any] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = _now_col()
     updated_at: Mapped[datetime] = _updated_col()
 
