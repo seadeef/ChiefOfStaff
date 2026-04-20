@@ -61,6 +61,10 @@ class SkillSpec(BaseModel):
     no_permission: bool = False
     notify_channel: Optional[str] = None
     allowed_tools: list[str] = Field(default_factory=list)
+    uses_skills: list[str] = Field(
+        default_factory=list,
+        description="Child skills this skill composes (slugs of existing skills).",
+    )
     inputs_schema: dict[str, Any] = Field(default_factory=dict)
     body: str
 
@@ -77,6 +81,8 @@ class SkillSpec(BaseModel):
             fm["notify_channel"] = self.notify_channel
         if self.allowed_tools:
             fm["allowed_tools"] = list(self.allowed_tools)
+        if self.uses_skills:
+            fm["uses_skills"] = list(self.uses_skills)
         if self.inputs_schema:
             fm["inputs_schema"] = self.inputs_schema
         return fm

@@ -127,6 +127,7 @@ schema:
     "no_permission": true or false,
     "notify_channel": "imessage|slack|email|null",
     "allowed_tools": ["rag_query", "memory_read", "gmail.get_thread", ...],
+    "uses_skills": ["child-skill-slug", ...],
     "inputs_schema": {{"type":"object","properties":{{...}}}},
     "body": "The system prompt / instructions the Planner+Executor will use when this skill runs."
   }}
@@ -139,6 +140,11 @@ Rules:
 - `allowed_tools` must be the minimal set needed; err on the side of fewer tools.
 - The `body` is shown to a future Claude instance as context; write it in imperative mood.
 - The slug must be kebab-case and distinct from existing skills.
+- COMPOSITION: if the workflow cleanly decomposes into steps that match existing skills, prefer
+  composing them via `uses_skills` over inlining the full instructions. For example, a
+  "respond and schedule" skill should reference `draft-email-reply` and `schedule-event` rather
+  than duplicating their bodies. Only list slugs of skills you know exist; if unsure, leave
+  `uses_skills` empty and spell the steps out in `body`.
 """
 
 MEMORY_EXTRACTOR = f"""{_user_header()}
