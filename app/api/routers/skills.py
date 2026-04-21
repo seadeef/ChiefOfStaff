@@ -25,12 +25,15 @@ def get_skill(slug: str, _auth: str = AuthDep) -> dict:
     s = skill_loader.get(slug)
     if not s:
         raise HTTPException(status_code=404, detail="skill not found")
+    links = skill_loader.get_with_links(slug) or {}
     return {
         "slug": s.slug,
         "path": str(s.path),
         "frontmatter": s.frontmatter,
         "body": s.body,
         "source": s.source,
+        "uses": list(s.uses_skills),
+        "used_by": list(links.get("used_by", [])),
     }
 
 
