@@ -7,6 +7,11 @@ Two entry points:
 
 The executor relies on the `canUseTool` gate (bound by `sdk.build_options`) to pause on
 side-effectful tools unless `task.auto_execute=True`.
+
+Composition: if the chosen skill declares `uses_skills`, we resolve those children and inline
+their bodies into the parent's prompt under a "Child skills available" section. Their
+`allowed_tools` are unioned into the options so the parent has permission to call any tool a
+child depends on. Approvals remain scoped to the parent task id.
 """
 
 from __future__ import annotations
@@ -24,8 +29,19 @@ log = get_logger(__name__)
 
 
 async def run_executor(task: dict[str, Any], message: dict[str, Any] | None = None) -> dict[str, Any]:
-    prompt = _initial_prompt(task, message)
-    opts = sdk.build_options("executor", task=task, message=message)
+    plan = task.get("plan_json") or {}
+    skill_slug = plan.get("skill") or task.get("skill_name")
+    children = _resolve_children(skill_slug) if skill_slug else []
+    prompt = _initial_prompt(task, message, children=children)
+    extra_tools: list[str] = []
+    for c in children:
+        extra_tools.extend(c.allowed_tools)
+    opts = sdk.build_options(
+        "executor",
+        task=task,
+        message=message,
+        extra_tools=extra_tools or None,
+    )
     result = await _runner.run_query(prompt=prompt, options=opts)
     _persist_session(task["id"], result.session_id)
     return {
@@ -50,7 +66,18 @@ async def resume_executor(
         "`taskctl.request_human_context` to ask Kevin. When the task is complete, call "
         "`taskctl.mark_done` with a one-sentence summary."
     )
-    opts = sdk.build_options("executor", task=task, resume=session_id)
+    plan = task.get("plan_json") or {}
+    skill_slug = plan.get("skill") or task.get("skill_name")
+    children = _resolve_children(skill_slug) if skill_slug else []
+    extra_tools: list[str] = []
+    for c in children:
+        extra_tools.extend(c.allowed_tools)
+    opts = sdk.build_options(
+        "executor",
+        task=task,
+        resume=session_id,
+        extra_tools=extra_tools or None,
+    )
     result = await _runner.run_query(prompt=prompt, options=opts)
     _persist_session(task["id"], result.session_id or session_id)
     return {
@@ -62,7 +89,41 @@ async def resume_executor(
     }
 
 
-def _initial_prompt(task: dict[str, Any], message: dict[str, Any] | None) -> str:
+def _resolve_children(slug: str) -> list[Any]:
+    """Walk `uses_skills` (deduplicated, BFS, depth-limited) and return the resolved Skill objects."""
+    root = skill_loader.get(slug)
+    if not root or not root.uses_skills:
+        return []
+    seen: set[str] = {slug}
+    out: list[Any] = []
+    frontier = list(root.uses_skills)
+    # depth cap at 3 keeps composition cycles from blowing up the prompt
+    for _depth in range(3):
+        next_frontier: list[str] = []
+        for child_slug in frontier:
+            if child_slug in seen:
+                continue
+            seen.add(child_slug)
+            child = skill_loader.get(child_slug)
+            if child is None:
+                log.warning("skill %s references missing child %s", slug, child_slug)
+                continue
+            out.append(child)
+            for grandchild in child.uses_skills:
+                if grandchild not in seen:
+                    next_frontier.append(grandchild)
+        if not next_frontier:
+            break
+        frontier = next_frontier
+    return out
+
+
+def _initial_prompt(
+    task: dict[str, Any],
+    message: dict[str, Any] | None,
+    *,
+    children: list[Any] | None = None,
+) -> str:
     title = task.get("title", "")
     rationale = task.get("rationale", "")
     plan = task.get("plan_json") or {}
@@ -83,6 +144,18 @@ def _initial_prompt(task: dict[str, Any], message: dict[str, Any] | None) -> str
                 f"\n\nSkill `{sk.slug}` instructions (authoritative for this run):\n"
                 f"{sk.body.strip()}\n"
             )
+    child_block = ""
+    if children:
+        parts = [
+            "\n\nChild skills composed by this skill (follow their instructions when their phase runs):"
+        ]
+        for c in children:
+            parts.append(f"\n--- child: {c.slug} — {c.description} ---\n{c.body.strip()}")
+        parts.append(
+            "\n---\nEach child phase is owned by this parent task; side-effectful calls are still"
+            " gated through the same approval flow."
+        )
+        child_block = "".join(parts)
     steps_block = ""
     if plan.get("steps"):
         steps_block = "\n\nProposed steps (rough plan; refine as you go):\n" + "\n".join(
@@ -97,7 +170,7 @@ def _initial_prompt(task: dict[str, Any], message: dict[str, Any] | None) -> str
         )
     return (
         f"Execute this task.\n\nTitle: {title}\nRationale: {rationale}"
-        f"{msg_block}{skill_body}{steps_block}{ctx_block}\n\n"
+        f"{msg_block}{skill_body}{child_block}{steps_block}{ctx_block}\n\n"
         "Work step-by-step. Use the MCP tools. When done, call `taskctl.mark_done`."
     )
 
