@@ -1,4 +1,4 @@
-"""Filesystem watcher for `.claude/skills/*/SKILL.md`.
+"""Filesystem watcher for `skills/*/SKILL.md`.
 
 Uses `watchfiles` in a background thread (not asyncio) since the worker loop owns the main
 event loop via APScheduler. On any change we call `loader.sync_from_disk()` which diffs and fires
@@ -11,7 +11,6 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from ..config import get_settings
 from ..logging import get_logger
 from . import loader
 
@@ -27,7 +26,7 @@ def _run():
     except ImportError:  # pragma: no cover
         log.warning("watchfiles unavailable; skill hot-reload disabled")
         return
-    root = get_settings().root_dir / ".claude" / "skills"
+    root = loader.skills_root()
     root.mkdir(parents=True, exist_ok=True)
     log.info("skill watcher up on %s", root)
     for changes in watch(str(root), stop_event=_stop, recursive=True):

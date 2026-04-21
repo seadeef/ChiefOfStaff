@@ -1,4 +1,4 @@
-"""Parse `.claude/skills/<slug>/SKILL.md` files and keep `skill_registry` in sync.
+"""Parse `skills/<slug>/SKILL.md` files and keep `skill_registry` in sync.
 
 Shape of a SKILL.md:
 
@@ -37,7 +37,7 @@ from ..utils.markdown import load as md_load
 
 log = get_logger(__name__)
 
-SKILLS_SUBDIR = Path(".claude") / "skills"
+SKILLS_SUBDIR = Path("skills")
 
 _schedule_callbacks: list[Callable[[dict[str, Any]], None]] = []
 _delete_callbacks: list[Callable[[str], None]] = []
