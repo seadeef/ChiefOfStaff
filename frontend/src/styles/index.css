@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  body {
+    @apply font-sans;
+  }
+  code,
+  pre,
+  .mono {
+    @apply font-mono;
+  }
+}
+
+@layer components {
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-sm border px-1.5 py-[1px] text-2xs uppercase tracking-wider font-mono;
+  }
+  .chip-autonomous {
+    @apply inline-flex items-center gap-1 rounded-sm bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 px-2 py-[2px] text-2xs font-mono uppercase tracking-wider;
+  }
+  .chip-review {
+    @apply inline-flex items-center gap-1 rounded-sm border border-ink-500/60 text-ink-300 px-2 py-[2px] text-2xs font-mono uppercase tracking-wider;
+  }
+  .source-block {
+    @apply rounded-sm border border-ink-700/80 bg-ink-900/40 p-3 font-mono text-[13px] leading-relaxed text-ink-200 whitespace-pre-wrap;
+  }
+  .card {
+    @apply rounded border border-ink-700/70 bg-ink-900/40 p-4;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1 rounded border border-ink-600 bg-ink-800/50 px-3 py-1.5 text-sm text-ink-100 hover:bg-ink-700 disabled:opacity-40;
+  }
+  .btn-accent {
+    @apply inline-flex items-center gap-1 rounded border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-sm text-amber-200 hover:bg-amber-400/20 disabled:opacity-40;
+  }
+  .btn-danger {
+    @apply inline-flex items-center gap-1 rounded border border-rose-500/60 bg-rose-500/10 px-3 py-1.5 text-sm text-rose-200 hover:bg-rose-500/20 disabled:opacity-40;
+  }
+  .input {
+    @apply w-full rounded border border-ink-700 bg-ink-950/70 px-3 py-1.5 text-sm text-ink-100 placeholder:text-ink-500 focus:border-amber-400/50 focus:outline-none;
+  }
+  .nav-link {
+    @apply block rounded px-3 py-1.5 text-sm text-ink-300 hover:bg-ink-800/60 hover:text-ink-100;
+  }
+  .nav-link-active {
+    @apply bg-amber-400/10 text-amber-200 hover:bg-amber-400/15 hover:text-amber-100;
+  }
+  .section-heading {
+    @apply text-2xs font-mono uppercase tracking-[0.2em] text-ink-400 mb-3;
+  }
+}
