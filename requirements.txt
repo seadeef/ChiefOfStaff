@@ -1,8 +1,7 @@
-# runtime — existing gmail_to_qmd/slack_oauth deps kept
+# runtime — gmail_to_qmd deps + slackdump-style slack auth (token+cookie)
 tqdm
 beautifulsoup4
 chardet
-flask
 requests
 python-dotenv
 

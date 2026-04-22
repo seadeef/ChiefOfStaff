@@ -45,22 +45,25 @@ def google_service(name: str, version: str):
 
 
 def slack_client():
+    """Build a WebClient from slackdump-style creds: xoxc token + xoxd cookie."""
     settings = get_settings()
     path = Path(settings.absolute(settings.slack_token_path))
     if not path.exists():
         return None
     try:
-        token = json.loads(path.read_text("utf-8")).get("access_token")
+        data = json.loads(path.read_text("utf-8"))
     except Exception:
         return None
+    token = data.get("access_token")
+    cookie = data.get("cookie")
     if not token:
         return None
     try:
         from slack_sdk import WebClient  # type: ignore
-
-        return WebClient(token=token)
     except ImportError:
         return None
+    headers = {"Cookie": f"d={cookie}"} if cookie else None
+    return WebClient(token=token, headers=headers)
 
 
 def stubbed(reason: str, **extra: Any) -> dict[str, Any]:

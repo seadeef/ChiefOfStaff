@@ -84,12 +84,7 @@ class Settings(BaseSettings):
         default="data/cache/google_token.json", alias="GOOGLE_TOKEN_PATH"
     )
 
-    # ─── slack ─────────────────────────────────────────────────────────
-    slack_client_id: str = Field(default="", alias="SLACK_CLIENT_ID")
-    slack_client_secret: str = Field(default="", alias="SLACK_CLIENT_SECRET")
-    slack_redirect_uri: str = Field(
-        default="http://localhost:8766/oauth/slack/callback", alias="SLACK_REDIRECT_URI"
-    )
+    # ─── slack (slackdump-style auth: xoxc token + xoxd cookie) ────────
     slack_token_path: str = Field(default="data/cache/slack_token.json", alias="SLACK_TOKEN_PATH")
 
     # ─── imessage ──────────────────────────────────────────────────────

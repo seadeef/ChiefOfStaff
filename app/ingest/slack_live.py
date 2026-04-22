@@ -6,11 +6,8 @@ Stubs when no token exists.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
-from ..config import get_settings
 from ..logging import get_logger
 from ..utils.timeparse import now_utc
 from .base import Ingestor
@@ -28,24 +25,9 @@ class SlackLiveIngestor(Ingestor):
     def _get_client(self):
         if self._client is not None:
             return self._client
-        settings = get_settings()
-        token_path = Path(settings.absolute(settings.slack_token_path))
-        if not token_path.exists():
-            return None
-        try:
-            data = json.loads(token_path.read_text("utf-8"))
-        except Exception as e:
-            log.warning("slack token load failed: %s", e)
-            return None
-        token = data.get("access_token") or data.get("authed_user", {}).get("access_token")
-        if not token:
-            return None
-        try:
-            from slack_sdk import WebClient
-        except ImportError:
-            log.info("slack_sdk not installed; slack stubbed")
-            return None
-        self._client = WebClient(token=token)
+        from mcp_servers._runtime import slack_client
+
+        self._client = slack_client()
         return self._client
 
     def poll(self) -> list[dict[str, Any]]:
