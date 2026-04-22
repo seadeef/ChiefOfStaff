@@ -21,13 +21,33 @@ mkdir -p data data/rag data/cache data/ingested/institutional_docs logs
 
 pids=()
 cleanup() {
+  trap - EXIT INT TERM
   echo "[run_dev] shutting down..."
   for pid in "${pids[@]:-}"; do
+    [ -z "$pid" ] && continue
     if kill -0 "$pid" 2>/dev/null; then
-      kill "$pid" || true
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
     fi
   done
-  wait 2>/dev/null || true
+  # give children ~2s to exit cleanly, then SIGKILL anything still alive
+  for _ in 1 2 3 4; do
+    alive=0
+    for pid in "${pids[@]:-}"; do
+      [ -z "$pid" ] && continue
+      if kill -0 "$pid" 2>/dev/null; then alive=1; break; fi
+    done
+    [ "$alive" = "0" ] && break
+    sleep 0.5
+  done
+  for pid in "${pids[@]:-}"; do
+    [ -z "$pid" ] && continue
+    if kill -0 "$pid" 2>/dev/null; then
+      pkill -KILL -P "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+  done
+  exit 0
 }
 trap cleanup EXIT INT TERM
 
