@@ -36,13 +36,14 @@ def test_deny_when_manual_approval(db_tempfile):
     with session_scope() as db:
         pa = db.query(PendingAction).filter(PendingAction.task_id == task_id).one()
         assert pa.state == "awaiting"
+        pa_id = pa.id
         t = db.get(Task, task_id)
         assert t.state == "BLOCKED"
 
     # approve
-    approved = approvals.resolve(pa.id, approve=True, edited_payload={"to": ["edited@x"], "subject": "s", "body": "b"})
+    approved = approvals.resolve(pa_id, approve=True, edited_payload={"to": ["edited@x"], "subject": "s", "body": "b"})
     assert approved is not None and approved["state"] == "approved"
-    payload = approvals.approved_payload_for(pa.id)
+    payload = approvals.approved_payload_for(pa_id)
     assert payload is not None
     assert payload["to"] == ["edited@x"]
 

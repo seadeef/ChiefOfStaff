@@ -52,11 +52,11 @@ def test_sync_persists_schedule_and_composition(db_tempfile, skills_tempdir):
 
     with session_scope() as db:
         rows = {r.slug: r for r in db.query(SkillRegistry).all()}
-    assert set(rows) == {"child-skill", "parent-skill"}
-    parent = rows["parent-skill"]
-    assert parent.schedule_cron == "* * * * *"
-    assert list(parent.uses_skills_json or []) == ["child-skill"]
-    assert parent.last_error is None
+        assert set(rows) == {"child-skill", "parent-skill"}
+        parent = rows["parent-skill"]
+        assert parent.schedule_cron == "* * * * *"
+        assert list(parent.uses_skills_json or []) == ["child-skill"]
+        assert parent.last_error is None
 
     slugs_fired = [f["slug"] for f in fires]
     assert "parent-skill" in slugs_fired  # schedule callback fired
@@ -95,8 +95,8 @@ def test_sync_records_error_when_child_missing(db_tempfile, skills_tempdir):
     sl.sync_from_disk()
     with session_scope() as db:
         row = db.query(SkillRegistry).filter(SkillRegistry.slug == "orphan-parent").one()
-    assert row.last_error is not None
-    assert "does-not-exist" in row.last_error
+        assert row.last_error is not None
+        assert "does-not-exist" in row.last_error
 
 
 def test_delete_callback_fires_when_skill_removed(db_tempfile, skills_tempdir):
