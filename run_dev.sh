@@ -34,18 +34,21 @@ trap cleanup EXIT INT TERM
 "$VENV_PY" -m uvicorn app.api.app:app \
   --host "${APP_HOST:-127.0.0.1}" --port "${APP_PORT:-8000}" \
   >"logs/api.log" 2>&1 &
-pids+=($!)
-echo "[run_dev] api  pid=${pids[-1]}  → logs/api.log"
+api_pid=$!
+pids+=("$api_pid")
+echo "[run_dev] api  pid=$api_pid  → logs/api.log"
 
 "$VENV_PY" -m app.worker.worker_main \
   >"logs/worker.log" 2>&1 &
-pids+=($!)
-echo "[run_dev] worker pid=${pids[-1]}  → logs/worker.log"
+worker_pid=$!
+pids+=("$worker_pid")
+echo "[run_dev] worker pid=$worker_pid  → logs/worker.log"
 
 if [ -d frontend/node_modules ]; then
   (cd frontend && npm run dev >"../logs/frontend.log" 2>&1) &
-  pids+=($!)
-  echo "[run_dev] frontend pid=${pids[-1]}  → logs/frontend.log"
+  fe_pid=$!
+  pids+=("$fe_pid")
+  echo "[run_dev] frontend pid=$fe_pid  → logs/frontend.log"
 else
   echo "[run_dev] frontend/node_modules missing; skipping. Run: cd frontend && npm install"
 fi
