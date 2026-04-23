@@ -1,6 +1,26 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import type { SkillDetail } from "@/api/types";
+import {
+  CheckIcon,
+  DeleteIcon,
+  PlayGlyphIcon,
+  AlertGlyphIcon,
+} from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useSkillMutations } from "@/hooks/useSkills";
 
 import { SkillLinkChip } from "./SkillLinkChip";
@@ -22,63 +42,94 @@ export function SkillEditor({ skill }: { skill: SkillDetail }): JSX.Element {
     if (schedule.trim()) fm.schedule = schedule.trim();
     else delete fm.schedule;
     fm.no_permission = noPerm;
-    patch.mutate({
-      slug: skill.slug,
-      body: { frontmatter: fm, body },
-    });
+    patch.mutate(
+      { slug: skill.slug, body: { frontmatter: fm, body } },
+      {
+        onSuccess: () => toast.success("Skill saved"),
+        onError: (e) => toast.error(`Save failed: ${e}`),
+      },
+    );
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-medium text-ink-100">{skill.slug}</h2>
-        <span className="pill border-ink-500/60 text-ink-400">{skill.source}</span>
+        <h2 className="font-mono text-xl font-semibold text-foreground">{skill.slug}</h2>
+        <Badge variant="outline">{skill.source}</Badge>
         {skill.last_error ? (
-          <span className="pill border-rose-500/60 text-rose-300">error</span>
+          <Badge
+            variant="secondary"
+            className="border-transparent bg-destructive/10 text-destructive"
+          >
+            <AlertGlyphIcon data-icon="inline-start" />
+            error
+          </Badge>
         ) : null}
         <div className="ml-auto flex gap-2">
-          <button type="button" className="btn" onClick={() => run.mutate(skill.slug)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              run.mutate(skill.slug, {
+                onSuccess: () => toast.success(`${skill.slug} queued`),
+              })
+            }
+          >
+            <PlayGlyphIcon data-icon="inline-start" />
             Run now
-          </button>
+          </Button>
           {skill.source === "user_taught" ? (
-            <button
-              type="button"
-              className="btn-danger"
+            <Button
+              variant="destructive"
+              size="sm"
               onClick={() => {
-                if (confirm(`Delete skill ${skill.slug}?`)) remove.mutate(skill.slug);
+                if (confirm(`Delete skill ${skill.slug}?`))
+                  remove.mutate(skill.slug, {
+                    onSuccess: () => toast.success("Skill deleted"),
+                  });
               }}
             >
+              <DeleteIcon data-icon="inline-start" />
               Delete
-            </button>
+            </Button>
           ) : null}
         </div>
       </header>
 
-      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-        <label className="block">
-          <span className="block text-2xs font-mono uppercase tracking-[0.2em] text-ink-500 mb-1">
-            schedule (cron)
-          </span>
-          <input
-            className="input font-mono"
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="schedule">schedule (cron)</FieldLabel>
+          <Input
+            id="schedule"
+            className="font-mono"
             value={schedule}
             onChange={(e) => setSchedule(e.target.value)}
             placeholder="e.g. 0 11 * * *"
           />
-        </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+          <FieldDescription>Leave empty for no automatic schedule.</FieldDescription>
+        </Field>
+        <Field orientation="horizontal">
+          <Switch
+            id="no_permission"
             checked={noPerm}
-            onChange={(e) => setNoPerm(e.target.checked)}
+            onCheckedChange={setNoPerm}
           />
-          <span className="text-sm text-ink-200">no_permission (autonomous)</span>
-        </label>
-      </div>
+          <FieldContent>
+            <FieldTitle>
+              <FieldLabel htmlFor="no_permission">Autonomous</FieldLabel>
+            </FieldTitle>
+            <FieldDescription>
+              Run without a human approval step (<span className="font-mono">no_permission</span>).
+            </FieldDescription>
+          </FieldContent>
+        </Field>
+      </FieldGroup>
 
       {(skill.uses.length > 0 || skill.used_by.length > 0) && (
         <section>
-          <div className="section-heading">composition</div>
+          <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-muted-foreground">
+            composition
+          </h3>
           <div className="flex flex-wrap gap-2">
             {skill.uses.map((s) => (
               <SkillLinkChip key={`u-${s}`} slug={s} direction="uses" />
@@ -90,27 +141,24 @@ export function SkillEditor({ skill }: { skill: SkillDetail }): JSX.Element {
         </section>
       )}
 
-      <label className="block">
-        <span className="block text-2xs font-mono uppercase tracking-[0.2em] text-ink-500 mb-1">
-          body (SKILL.md prompt)
-        </span>
-        <textarea
-          rows={18}
-          className="input font-mono text-[13px] leading-relaxed"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-        />
-      </label>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="body">body (SKILL.md prompt)</FieldLabel>
+          <Textarea
+            id="body"
+            rows={18}
+            className="font-mono text-[13px] leading-relaxed"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        </Field>
+      </FieldGroup>
 
       <div className="flex justify-end">
-        <button
-          type="button"
-          className="btn-accent"
-          disabled={patch.isPending}
-          onClick={save}
-        >
+        <Button disabled={patch.isPending} onClick={save}>
+          <CheckIcon data-icon="inline-start" />
           Save
-        </button>
+        </Button>
       </div>
     </div>
   );

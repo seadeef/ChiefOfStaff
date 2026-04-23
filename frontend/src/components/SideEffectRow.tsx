@@ -1,39 +1,56 @@
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
 
 import type { SideEffect } from "@/api/types";
+import { UndoIcon } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { TableCell, TableRow } from "@/components/ui/table";
 import { useUndoSideEffect } from "@/hooks/useSideEffects";
 
 export function SideEffectRow({ effect }: { effect: SideEffect }): JSX.Element {
   const undoMut = useUndoSideEffect();
 
   return (
-    <tr className="border-t border-ink-800">
-      <td className="py-2 pr-3 font-mono text-2xs uppercase tracking-wider text-ink-300">
-        {effect.kind}
-      </td>
-      <td className="py-2 pr-3 text-sm text-ink-100">{effect.summary || "—"}</td>
-      <td className="py-2 pr-3 font-mono text-2xs text-ink-500">
+    <TableRow>
+      <TableCell>
+        <Badge variant="outline" className="font-mono text-[0.6875rem]">
+          {effect.kind}
+        </Badge>
+      </TableCell>
+      <TableCell className="text-sm text-foreground">
+        {effect.summary || <span className="text-muted-foreground">—</span>}
+      </TableCell>
+      <TableCell className="font-mono text-[0.75rem] text-muted-foreground">
         {effect.task_id ? effect.task_id.slice(0, 10) : "—"}
-      </td>
-      <td className="py-2 pr-3 font-mono text-2xs text-ink-500">
+      </TableCell>
+      <TableCell className="font-mono text-[0.75rem] text-muted-foreground">
         {formatDistanceToNow(new Date(effect.occurred_at), { addSuffix: true })}
-      </td>
-      <td className="py-2 text-right">
+      </TableCell>
+      <TableCell className="text-right">
         {effect.reversible && !effect.undone_at ? (
-          <button
-            type="button"
-            className="btn"
+          <Button
+            variant="outline"
+            size="xs"
             disabled={undoMut.isPending}
-            onClick={() => undoMut.mutate(effect.id)}
+            onClick={() =>
+              undoMut.mutate(effect.id, {
+                onSuccess: () => toast.success("Side effect undone"),
+                onError: (e) => toast.error(`Undo failed: ${e}`),
+              })
+            }
           >
+            <UndoIcon data-icon="inline-start" />
             Undo
-          </button>
+          </Button>
         ) : effect.undone_at ? (
-          <span className="text-2xs font-mono text-ink-500">undone</span>
+          <Badge variant="secondary" className="font-mono text-[0.6875rem]">
+            undone
+          </Badge>
         ) : (
-          <span className="text-2xs font-mono text-ink-600">—</span>
+          <span className="font-mono text-[0.75rem] text-muted-foreground/60">—</span>
         )}
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

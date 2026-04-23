@@ -1,33 +1,25 @@
+import { Badge } from "@/components/ui/badge";
+import { AlertGlyphIcon, CheckCircleIcon } from "@/components/icons";
+
 export function ChipAutonomous({ auto }: { auto: boolean }): JSX.Element {
   if (auto) {
     return (
-      <span className="chip-autonomous">
-        <LockOpenIcon />
+      <Badge
+        variant="secondary"
+        className="border-transparent bg-emerald-500/15 text-emerald-200 font-mono text-[0.625rem] uppercase tracking-[0.12em]"
+      >
+        <CheckCircleIcon data-icon="inline-start" />
         autonomous
-      </span>
+      </Badge>
     );
   }
   return (
-    <span className="chip-review">
-      <LockIcon />
+    <Badge
+      variant="outline"
+      className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground"
+    >
+      <AlertGlyphIcon data-icon="inline-start" />
       review required
-    </span>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="3" y="7" width="10" height="7" rx="1" />
-      <path d="M5 7V5a3 3 0 0 1 6 0v2" />
-    </svg>
-  );
-}
-function LockOpenIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="3" y="7" width="10" height="7" rx="1" />
-      <path d="M5 7V5a3 3 0 0 1 5-2" />
-    </svg>
+    </Badge>
   );
 }

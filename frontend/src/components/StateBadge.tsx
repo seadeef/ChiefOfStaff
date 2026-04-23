@@ -1,24 +1,88 @@
-import clsx from "clsx";
-
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertGlyphIcon,
+  BlockedIcon,
+  CancelCircleGlyphIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  HourglassRunningIcon,
+  InfoIcon,
+  PlayGlyphIcon,
+} from "@/components/icons";
 import type { TaskState } from "@/api/types";
 
-const STYLES: Record<TaskState, string> = {
-  PENDING: "border-slate-500/60 text-slate-300 bg-slate-500/5",
-  SCHEDULED: "border-cyan-500/60 text-cyan-300 bg-cyan-500/5",
-  HUMAN_INPUT_REQUIRED: "border-amber-400/60 text-amber-300 border-dashed bg-amber-400/5",
-  READY: "border-sky-500/60 text-sky-300 bg-sky-500/5",
-  RUNNING: "border-violet-500/60 text-violet-300 bg-violet-500/5",
-  BLOCKED: "border-amber-500/70 text-amber-300 bg-amber-500/10",
-  MONITORING: "border-teal-500/60 text-teal-300 bg-teal-500/5",
-  DONE: "border-emerald-500/60 text-emerald-300 bg-emerald-500/5",
-  FAILED: "border-rose-500/60 text-rose-300 bg-rose-500/5",
-  CANCELLED: "border-ink-500/60 text-ink-400 bg-ink-500/5",
+type StateMeta = {
+  label: string;
+  tone: string;
+  Icon: React.ComponentType<{ className?: string }>;
+};
+
+const META: Record<TaskState, StateMeta> = {
+  PENDING: {
+    label: "pending",
+    tone: "border-transparent bg-muted text-muted-foreground",
+    Icon: InfoIcon,
+  },
+  SCHEDULED: {
+    label: "scheduled",
+    tone: "border-transparent bg-sky-500/15 text-sky-200",
+    Icon: ClockIcon,
+  },
+  HUMAN_INPUT_REQUIRED: {
+    label: "needs input",
+    tone: "border-primary/40 bg-primary/10 text-primary border-dashed",
+    Icon: AlertGlyphIcon,
+  },
+  READY: {
+    label: "ready",
+    tone: "border-transparent bg-cyan-500/15 text-cyan-200",
+    Icon: PlayGlyphIcon,
+  },
+  RUNNING: {
+    label: "running",
+    tone: "border-transparent bg-violet-500/15 text-violet-200",
+    Icon: HourglassRunningIcon,
+  },
+  BLOCKED: {
+    label: "blocked",
+    tone: "border-transparent bg-primary/10 text-primary",
+    Icon: BlockedIcon,
+  },
+  MONITORING: {
+    label: "monitoring",
+    tone: "border-transparent bg-teal-500/15 text-teal-200",
+    Icon: ClockIcon,
+  },
+  DONE: {
+    label: "done",
+    tone: "border-transparent bg-emerald-500/15 text-emerald-200",
+    Icon: CheckCircleIcon,
+  },
+  FAILED: {
+    label: "failed",
+    tone: "border-transparent bg-destructive/10 text-destructive",
+    Icon: CancelCircleGlyphIcon,
+  },
+  CANCELLED: {
+    label: "cancelled",
+    tone: "border-transparent bg-muted/70 text-muted-foreground",
+    Icon: CancelCircleGlyphIcon,
+  },
 };
 
 export function StateBadge({ state }: { state: TaskState }): JSX.Element {
+  const { label, tone, Icon } = META[state];
   return (
-    <span className={clsx("pill", STYLES[state])}>
-      {state === "HUMAN_INPUT_REQUIRED" ? "NEEDS INPUT" : state}
-    </span>
+    <Badge
+      variant="secondary"
+      className={cn(
+        "font-mono text-[0.625rem] uppercase tracking-[0.12em]",
+        tone,
+      )}
+    >
+      <Icon data-icon="inline-start" />
+      {label}
+    </Badge>
   );
 }

@@ -1,8 +1,11 @@
 import { fetchEventSource } from "@microsoft/fetch-event-source";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { API_BASE, API_KEY } from "@/api/client";
 import type { SkillProposalPayload } from "@/api/types";
+import { ChatIcon } from "@/components/icons";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessage, type ChatMsg } from "./ChatMessage";
@@ -12,6 +15,11 @@ export function ChatPane(): JSX.Element {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [proposal, setProposal] = useState<SkillProposalPayload | null>(null);
   const [busy, setBusy] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs]);
 
   const send = async (text: string) => {
     setBusy(true);
@@ -76,15 +84,28 @@ export function ChatPane(): JSX.Element {
   };
 
   return (
-    <div className="flex h-full min-h-[500px] flex-col gap-3">
-      <div className="flex-1 overflow-y-auto flex flex-col gap-2 rounded border border-ink-800 bg-ink-950/60 p-3">
-        {msgs.length === 0 ? (
-          <div className="m-auto text-sm text-ink-500">
-            Ask a question, delegate a task, or describe a new skill.
+    <div className="flex h-[calc(100vh-11rem)] min-h-[480px] flex-col gap-4">
+      <div className="flex-1 overflow-hidden rounded-2xl border border-border bg-card/30">
+        <ScrollArea className="h-full">
+          <div className="flex min-h-full flex-col gap-3 p-5">
+            {msgs.length === 0 ? (
+              <Empty className="my-auto">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <ChatIcon />
+                  </EmptyMedia>
+                  <EmptyTitle>Start a conversation</EmptyTitle>
+                  <EmptyDescription>
+                    Ask a question, queue a task, or describe a new skill.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              msgs.map((m, i) => <ChatMessage key={i} msg={m} />)
+            )}
+            <div ref={bottomRef} />
           </div>
-        ) : (
-          msgs.map((m, i) => <ChatMessage key={i} msg={m} />)
-        )}
+        </ScrollArea>
       </div>
       <ChatComposer onSend={send} disabled={busy} />
       <SkillProposalModal proposal={proposal} onClose={() => setProposal(null)} />

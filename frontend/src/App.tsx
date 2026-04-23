@@ -1,5 +1,29 @@
-import { NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { NavLink, Outlet, Route, Routes, useMatch } from "react-router-dom";
 
+import {
+  BoltIcon,
+  BrainIcon,
+  ChatIcon,
+  InboxNavIcon,
+  SettingsIcon,
+  SkillIcon,
+  TaskIcon,
+} from "@/components/icons";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { Separator } from "@/components/ui/separator";
 import { useSSEInvalidation } from "@/hooks/useSSE";
 import { ChatPage } from "@/pages/ChatPage";
 import { InboxPage } from "@/pages/InboxPage";
@@ -9,14 +33,27 @@ import { SideEffectsPage } from "@/pages/SideEffectsPage";
 import { SkillsPage } from "@/pages/SkillsPage";
 import { TasksPage } from "@/pages/TasksPage";
 
-const NAV_ITEMS: { to: string; label: string; icon: JSX.Element }[] = [
-  { to: "/", label: "Tasks", icon: <IconTasks /> },
-  { to: "/inbox", label: "Inbox", icon: <IconInbox /> },
-  { to: "/side-effects", label: "Side Effects", icon: <IconBolt /> },
-  { to: "/memory", label: "Memory", icon: <IconMemory /> },
-  { to: "/skills", label: "Skills", icon: <IconSkill /> },
-  { to: "/chat", label: "Chat", icon: <IconChat /> },
-  { to: "/settings", label: "Settings", icon: <IconGear /> },
+type NavItem = {
+  to: string;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  end?: boolean;
+};
+
+const NAV_PRIMARY: NavItem[] = [
+  { to: "/", label: "Tasks", Icon: TaskIcon, end: true },
+  { to: "/inbox", label: "Inbox", Icon: InboxNavIcon },
+  { to: "/chat", label: "Chat", Icon: ChatIcon },
+];
+
+const NAV_SECONDARY: NavItem[] = [
+  { to: "/skills", label: "Skills", Icon: SkillIcon },
+  { to: "/memory", label: "Memory", Icon: BrainIcon },
+  { to: "/side-effects", label: "Side Effects", Icon: BoltIcon },
+];
+
+const NAV_SYSTEM: NavItem[] = [
+  { to: "/settings", label: "Settings", Icon: SettingsIcon },
 ];
 
 export function App(): JSX.Element {
@@ -40,112 +77,96 @@ export function App(): JSX.Element {
 
 function Shell(): JSX.Element {
   return (
-    <div className="flex min-h-screen">
-      <aside className="w-56 shrink-0 border-r border-ink-800 bg-ink-950/80 p-4">
-        <div className="mb-6 flex items-center gap-2">
-          <div className="h-6 w-6 rounded-sm bg-amber-300" />
-          <div>
-            <div className="text-sm font-semibold text-ink-100">OpenClaw</div>
-            <div className="text-2xs uppercase tracking-[0.2em] text-ink-500">evp console</div>
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/70 px-4 backdrop-blur-md">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mx-1 h-5" />
+          <Breadcrumb />
+        </header>
+        <main className="flex-1 overflow-x-hidden">
+          <div className="mx-auto w-full max-w-6xl px-6 py-6 md:px-10 md:py-8">
+            <Outlet />
+          </div>
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+function AppSidebar(): JSX.Element {
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <div className="flex items-center gap-2 px-2 py-1.5">
+          <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <span className="font-mono text-sm font-semibold">◈</span>
+          </div>
+          <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="text-sm font-semibold">OpenClaw</span>
+            <span className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-muted-foreground">
+              evp console
+            </span>
           </div>
         </div>
-        <nav className="space-y-0.5">
-          {NAV_ITEMS.map((n) => (
-            <NavLink
-              key={n.to}
-              end={n.to === "/"}
-              to={n.to}
-              className={({ isActive }) =>
-                `nav-link flex items-center gap-2 ${isActive ? "nav-link-active" : ""}`
-              }
-            >
-              <span className="text-ink-400">{n.icon}</span>
-              {n.label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-      <main className="flex-1 overflow-x-hidden bg-ink-950 text-ink-100">
-        <div className="mx-auto max-w-6xl px-8 py-6">
-          <Outlet />
-        </div>
-      </main>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Flow</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <NavGroup items={NAV_PRIMARY} />
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Knowledge</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <NavGroup items={NAV_SECONDARY} />
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup className="mt-auto">
+          <SidebarGroupContent>
+            <NavGroup items={NAV_SYSTEM} />
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+function NavGroup({ items }: { items: NavItem[] }): JSX.Element {
+  return (
+    <SidebarMenu>
+      {items.map((item) => (
+        <NavItemRow key={item.to} item={item} />
+      ))}
+    </SidebarMenu>
+  );
+}
+
+function NavItemRow({ item }: { item: NavItem }): JSX.Element {
+  const match = useMatch(item.end ? { path: item.to, end: true } : `${item.to}/*`);
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={!!match} tooltip={item.label}>
+        <NavLink to={item.to} end={item.end}>
+          <item.Icon />
+          <span>{item.label}</span>
+        </NavLink>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+function Breadcrumb(): JSX.Element {
+  return (
+    <div className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.22em] text-muted-foreground">
+      <span>workspace</span>
+      <span className="text-muted-foreground/50">/</span>
+      <span className="text-foreground">kevin</span>
     </div>
-  );
-}
-
-function IconBase({ children }: { children: React.ReactNode }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </svg>
-  );
-}
-
-function IconTasks() {
-  return (
-    <IconBase>
-      <rect x="2" y="3" width="12" height="2" rx="0.5" />
-      <rect x="2" y="7" width="9" height="2" rx="0.5" />
-      <rect x="2" y="11" width="6" height="2" rx="0.5" />
-    </IconBase>
-  );
-}
-function IconInbox() {
-  return (
-    <IconBase>
-      <path d="M2 9v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9" />
-      <path d="M2 9l2-5h8l2 5" />
-      <path d="M5 9h6" />
-    </IconBase>
-  );
-}
-function IconBolt() {
-  return (
-    <IconBase>
-      <path d="M9 2 3 9h4l-1 5 6-7H8z" />
-    </IconBase>
-  );
-}
-function IconMemory() {
-  return (
-    <IconBase>
-      <circle cx="8" cy="8" r="5" />
-      <path d="M8 3v10M3 8h10" />
-    </IconBase>
-  );
-}
-function IconSkill() {
-  return (
-    <IconBase>
-      <circle cx="4" cy="4" r="2" />
-      <circle cx="12" cy="4" r="2" />
-      <circle cx="8" cy="12" r="2" />
-      <path d="M4 6l4 4M12 6l-4 4" />
-    </IconBase>
-  );
-}
-function IconChat() {
-  return (
-    <IconBase>
-      <path d="M3 4h10v7H6l-3 2z" />
-    </IconBase>
-  );
-}
-function IconGear() {
-  return (
-    <IconBase>
-      <circle cx="8" cy="8" r="2.5" />
-      <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4" />
-    </IconBase>
   );
 }

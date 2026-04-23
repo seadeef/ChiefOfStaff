@@ -1,6 +1,11 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
 import type { Task } from "@/api/types";
+import { AlertGlyphIcon, CheckIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { useTaskMutations } from "@/hooks/useTasks";
 
 export function ContextPrompt({ task }: { task: Task }): JSX.Element | null {
@@ -10,36 +15,43 @@ export function ContextPrompt({ task }: { task: Task }): JSX.Element | null {
   if (!task.needs_context || task.needs_context.length === 0) return null;
 
   return (
-    <div className="rounded-sm border border-amber-400/30 bg-amber-400/[0.04] p-3">
-      <div className="mb-2 text-2xs font-mono uppercase tracking-[0.2em] text-amber-300/80">
+    <div className="rounded-lg border border-primary/30 bg-gradient-to-br from-primary/[0.08] to-transparent p-4">
+      <div className="mb-3 flex items-center gap-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-primary">
+        <AlertGlyphIcon className="size-3" />
         kevin needs to answer
       </div>
-      <div className="space-y-2">
-        {task.needs_context.map((q) => (
-          <label key={q} className="block">
-            <span className="block text-sm text-ink-200 mb-1">{q}</span>
-            <input
-              className="input"
+      <FieldGroup>
+        {task.needs_context.map((q, i) => (
+          <Field key={q}>
+            <FieldLabel htmlFor={`ctx-${task.id}-${i}`}>{q}</FieldLabel>
+            <Input
+              id={`ctx-${task.id}-${i}`}
               value={answers[q] ?? task.context_answers[q] ?? ""}
               onChange={(e) => setAnswers({ ...answers, [q]: e.target.value })}
             />
-          </label>
+          </Field>
         ))}
-      </div>
-      <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          className="btn-accent"
+      </FieldGroup>
+      <div className="mt-4 flex justify-end">
+        <Button
+          size="sm"
           disabled={provideContext.isPending}
           onClick={() =>
-            provideContext.mutate({
-              id: task.id,
-              answers: { ...task.context_answers, ...answers },
-            })
+            provideContext.mutate(
+              {
+                id: task.id,
+                answers: { ...task.context_answers, ...answers },
+              },
+              {
+                onSuccess: () => toast.success("Answers submitted"),
+                onError: (e) => toast.error(`Submit failed: ${e}`),
+              },
+            )
           }
         >
+          <CheckIcon data-icon="inline-start" />
           Submit answers
-        </button>
+        </Button>
       </div>
     </div>
   );

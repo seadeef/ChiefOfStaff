@@ -1,29 +1,51 @@
 import type { Workflow } from "@/api/types";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 export function WorkflowCard({ workflow }: { workflow: Workflow }): JSX.Element {
   return (
-    <article className="card">
-      <header className="mb-1 flex items-center gap-2">
-        <h3 className="text-sm font-medium text-ink-100">{workflow.name}</h3>
-        <span className="pill border-emerald-500/60 text-emerald-300">
-          {workflow.success_count}✓
-        </span>
-        <span className="pill border-rose-500/60 text-rose-300">
-          {workflow.failure_count}✗
-        </span>
-      </header>
-      {workflow.description ? (
-        <p className="mt-1 text-sm text-ink-300">{workflow.description}</p>
-      ) : null}
-      {workflow.trigger_hints.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {workflow.trigger_hints.map((t) => (
-            <span key={t} className="pill border-ink-600 text-ink-400">
-              {t}
-            </span>
-          ))}
+    <Card>
+      <CardHeader>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <CardTitle className="text-base">{workflow.name}</CardTitle>
+            {workflow.description ? (
+              <CardDescription className="mt-1">{workflow.description}</CardDescription>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 gap-1">
+            <Badge
+              variant="secondary"
+              className="border-transparent bg-emerald-500/15 text-emerald-200 font-mono"
+            >
+              {workflow.success_count}✓
+            </Badge>
+            <Badge
+              variant="secondary"
+              className="border-transparent bg-destructive/10 text-destructive font-mono"
+            >
+              {workflow.failure_count}✗
+            </Badge>
+          </div>
         </div>
+      </CardHeader>
+      {workflow.trigger_hints.length > 0 ? (
+        <CardContent>
+          <div className="flex flex-wrap gap-1.5">
+            {workflow.trigger_hints.map((t) => (
+              <Badge key={t} variant="outline" className="font-mono text-[0.6875rem]">
+                {t}
+              </Badge>
+            ))}
+          </div>
+        </CardContent>
       ) : null}
-    </article>
+    </Card>
   );
 }
