@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "acm-openclaw"
+name = "chief-of-staff"
 version = "0.1.0"
-description = "ACM EVP agentic pipeline: ingest → RAG → triage → human-in-the-loop task queue → approval-gated tool execution."
+description = "Local-first agentic pipeline: ingest → RAG → triage → human-in-the-loop task queue → approval-gated tool execution."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Kevin Toren", email = "kevin@drymail.com" }]
