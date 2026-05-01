@@ -4,7 +4,6 @@ import { SkillCard } from "@/components/SkillCard";
 import { SkillEditor } from "@/components/SkillEditor";
 import { SkillIcon } from "@/components/icons";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSkill, useSkills } from "@/hooks/useSkills";
 
@@ -14,7 +13,7 @@ export function SkillsPage(): JSX.Element {
   const { data: detail } = useSkill(slug ?? null);
 
   return (
-    <div className="grid h-[calc(100vh-9rem)] grid-cols-[320px_1fr] gap-6">
+    <div className="grid min-h-0 flex-1 grid-cols-[320px_1fr] grid-rows-[minmax(0,1fr)] gap-6">
       <aside className="flex min-h-0 flex-col">
         <header className="mb-3 flex items-baseline gap-2">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Skills</h1>
@@ -24,7 +23,7 @@ export function SkillsPage(): JSX.Element {
             </span>
           ) : null}
         </header>
-        <ScrollArea className="flex-1 -mx-1">
+        <div className="min-h-0 flex-1 -mx-1 overflow-y-auto">
           <div className="flex flex-col gap-2 px-1 pb-4">
             {isLoading ? (
               Array.from({ length: 6 }).map((_, i) => (
@@ -34,10 +33,10 @@ export function SkillsPage(): JSX.Element {
               list?.items.map((s) => <SkillCard key={s.slug} skill={s} />)
             )}
           </div>
-        </ScrollArea>
+        </div>
       </aside>
       <section className="min-h-0 overflow-hidden rounded-xl border border-border bg-card/30">
-        <ScrollArea className="h-full">
+        <div className="h-full overflow-y-auto">
           <div className="p-6 md:p-8">
             {detail ? (
               <SkillEditor skill={detail} />
@@ -53,7 +52,7 @@ export function SkillsPage(): JSX.Element {
               </Empty>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </section>
     </div>
   );

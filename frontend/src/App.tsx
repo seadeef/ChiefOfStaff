@@ -77,16 +77,16 @@ export function App(): JSX.Element {
 
 function Shell(): JSX.Element {
   return (
-    <SidebarProvider>
+    <SidebarProvider style={{ height: "100svh" } as React.CSSProperties} className="overflow-hidden">
       <AppSidebar />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/70 px-4 backdrop-blur-md">
+      <SidebarInset className="!flex !min-h-0 !flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/70 px-4 backdrop-blur-md">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mx-1 h-5" />
           <Breadcrumb />
         </header>
-        <main className="flex-1 overflow-x-hidden">
-          <div className="mx-auto w-full max-w-6xl px-6 py-6 md:px-10 md:py-8">
+        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-6 py-6 md:px-10 md:py-8">
             <Outlet />
           </div>
         </main>
@@ -104,7 +104,7 @@ function AppSidebar(): JSX.Element {
             <span className="font-mono text-sm font-semibold">◈</span>
           </div>
           <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-semibold">OpenClaw</span>
+            <span className="text-sm font-semibold">Chief of Staff</span>
             <span className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-muted-foreground">
               evp console
             </span>

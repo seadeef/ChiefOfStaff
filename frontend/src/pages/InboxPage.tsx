@@ -4,7 +4,6 @@ import { InboxItem } from "@/components/InboxItem";
 import { MailIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInbox, useInboxMessage } from "@/hooks/useInbox";
@@ -15,7 +14,7 @@ export function InboxPage(): JSX.Element {
   const { data: detail } = useInboxMessage(selected);
 
   return (
-    <div className="grid h-[calc(100vh-9rem)] grid-cols-[340px_1fr] gap-6">
+    <div className="grid min-h-0 flex-1 grid-cols-[340px_1fr] grid-rows-[minmax(0,1fr)] gap-6">
       <section className="flex min-h-0 flex-col">
         <header className="mb-3 flex items-baseline gap-2">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Inbox</h1>
@@ -25,7 +24,7 @@ export function InboxPage(): JSX.Element {
             </span>
           ) : null}
         </header>
-        <ScrollArea className="flex-1 -mx-1">
+        <div className="min-h-0 flex-1 -mx-1 overflow-y-auto">
           <div className="flex flex-col gap-2 px-1 pb-4">
             {isLoading ? (
               Array.from({ length: 6 }).map((_, i) => (
@@ -52,7 +51,7 @@ export function InboxPage(): JSX.Element {
               </Empty>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </section>
 
       <section className="min-h-0 overflow-hidden rounded-xl border border-border bg-card/30">
@@ -77,11 +76,11 @@ export function InboxPage(): JSX.Element {
               </div>
             </header>
             <Separator />
-            <ScrollArea className="flex-1">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <pre className="whitespace-pre-wrap px-6 py-5 font-mono text-[13px] leading-relaxed text-foreground/90">
                 {detail.body_text || "(empty)"}
               </pre>
-            </ScrollArea>
+            </div>
           </div>
         ) : (
           <Empty className="h-full">

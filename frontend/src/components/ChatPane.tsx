@@ -5,7 +5,6 @@ import { API_BASE, API_KEY } from "@/api/client";
 import type { SkillProposalPayload } from "@/api/types";
 import { ChatIcon } from "@/components/icons";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessage, type ChatMsg } from "./ChatMessage";
@@ -24,7 +23,9 @@ export function ChatPane(): JSX.Element {
   const send = async (text: string) => {
     setBusy(true);
     const history = msgs
-      .filter((m) => m.role !== "tool")
+      .filter((m): m is { role: "user" | "assistant"; text: string } =>
+        m.role === "user" || m.role === "assistant",
+      )
       .map((m) => ({ role: m.role, text: m.text }));
     setMsgs((prev) => [...prev, { role: "user", text }, { role: "assistant", text: "" }]);
 
@@ -84,9 +85,9 @@ export function ChatPane(): JSX.Element {
   };
 
   return (
-    <div className="flex h-[calc(100vh-11rem)] min-h-[480px] flex-col gap-4">
-      <div className="flex-1 overflow-hidden rounded-2xl border border-border bg-card/30">
-        <ScrollArea className="h-full">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card/30">
+        <div className="h-full overflow-y-auto">
           <div className="flex min-h-full flex-col gap-3 p-5">
             {msgs.length === 0 ? (
               <Empty className="my-auto">
@@ -105,7 +106,7 @@ export function ChatPane(): JSX.Element {
             )}
             <div ref={bottomRef} />
           </div>
-        </ScrollArea>
+        </div>
       </div>
       <ChatComposer onSend={send} disabled={busy} />
       <SkillProposalModal proposal={proposal} onClose={() => setProposal(null)} />
