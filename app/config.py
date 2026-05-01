@@ -51,7 +51,7 @@ class Settings(BaseSettings):
 
     # ─── rag ───────────────────────────────────────────────────────────
     rag_dir: str = Field(default="data/rag", alias="APP_RAG_DIR")
-    rag_collection: str = Field(default="openclaw", alias="APP_RAG_COLLECTION")
+    rag_collection: str = Field(default="chief_of_staff", alias="APP_RAG_COLLECTION")
     rag_embed_model: str = Field(
         default="sentence-transformers/all-MiniLM-L6-v2", alias="APP_RAG_EMBED_MODEL"
     )
@@ -93,6 +93,22 @@ class Settings(BaseSettings):
     )
     imessage_kevin_handle: str = Field(default="", alias="IMESSAGE_KEVIN_HANDLE")
 
+    # ─── triage / agent gating ──────────────────────────────────────────
+    # Master switch: when False, the worker skips triage + task-state advancement and skill
+    # cron schedules don't register. The user-facing chat endpoint still works (model calls
+    # only happen when explicitly invoked). Useful for working on the UI offline or under a
+    # tight rate-limit budget.
+    auto_agent: bool = Field(default=True, alias="APP_AUTO_AGENT")
+
+    # Comma-separated allowlist applied at ingest time. Anything matching is queued for
+    # triage; non-matches are inserted with `triage_state="skipped"` and never see the model.
+    # Patterns:
+    #   `kevin@drymail.com`  — exact email match (case-insensitive)
+    #   `@uclaacm.com`       — domain match (any address ending in `@uclaacm.com`)
+    #   `+1310555*`          — prefix match for phone-number senders (iMessage)
+    # Empty (default) disables filtering — every sender is queued.
+    triage_allowed_senders: str = Field(default="", alias="APP_TRIAGE_ALLOWED_SENDERS")
+
     # ─── derived helpers ───────────────────────────────────────────────
     @field_validator("app_cors_origins")
     @classmethod
@@ -102,6 +118,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.app_cors_origins.split(",") if o.strip()]
+
+    @property
+    def triage_allowed_senders_list(self) -> list[str]:
+        return [s.strip().lower() for s in self.triage_allowed_senders.split(",") if s.strip()]
 
     @property
     def root_dir(self) -> Path:

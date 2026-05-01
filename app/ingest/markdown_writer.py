@@ -32,6 +32,28 @@ def slugify(s: str, max_len: int = 80) -> str:
     return base[:max_len]
 
 
+def sender_is_allowed(sender: str | None) -> bool:
+    """Match `sender` against `APP_TRIAGE_ALLOWED_SENDERS`. Empty allowlist → everyone allowed."""
+    patterns = get_settings().triage_allowed_senders_list
+    if not patterns:
+        return True
+    if not sender:
+        return False
+    s = sender.strip().lower()
+    for p in patterns:
+        if p.startswith("@"):
+            # domain match: `@uclaacm.com` matches anything ending in that domain
+            if s.endswith(p):
+                return True
+        elif p.endswith("*"):
+            # prefix match: `+1310555*` matches phone-number senders
+            if s.startswith(p[:-1]):
+                return True
+        elif s == p:
+            return True
+    return False
+
+
 def _path_for(source: str, received_at: datetime | None, slug: str) -> Path:
     settings = get_settings()
     year = (received_at or now_utc()).strftime("%Y")
@@ -88,6 +110,9 @@ def write_and_upsert(
             )
         ).scalars().first()
         if row is None:
+            # Allowlist gate: senders not on the list are inserted with state=skipped so they
+            # show up in the inbox UI but never enter the triage queue.
+            initial_state = "pending" if sender_is_allowed(sender) else "skipped"
             row = IngestedMessage(
                 source=source,
                 source_id=source_id,
@@ -101,7 +126,8 @@ def write_and_upsert(
                 received_at=received_at,
                 raw_payload_json=raw_payload or {},
                 markdown_path=str(path),
-                triage_state="pending",
+                triage_state=initial_state,
+                triage_at=now_utc() if initial_state == "skipped" else None,
             )
             db.add(row)
         else:
