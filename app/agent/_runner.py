@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -27,21 +28,129 @@ class RunResult:
     error: str | None = None
 
 
+class RateLimitError(Exception):
+    """Raised when the bundled `claude` CLI surfaces an Anthropic 429 inside the assistant text.
+
+    The SDK doesn't expose 429s as a typed error — it streams the rate-limit message back as if
+    it were normal text content, then exits the subprocess non-zero. We sniff for it and re-raise
+    so callers can back off instead of marking the work as failed."""
+
+
+def _looks_like_rate_limit(text: str) -> bool:
+    if not text:
+        return False
+    t = text.lower()
+    return ("request rejected (429)" in t) or ("rate limit" in t and "input tokens" in t)
+
+
 async def run_query(prompt: str, options: Any) -> RunResult:
-    """Drive `claude_agent_sdk.query()` to completion."""
+    """Drive `claude_agent_sdk.query()` to completion.
+
+    Logs one INFO line per call (role, model, duration, text/tool counts) plus a WARN if the
+    run completed with no text — that's the silent-failure tell. DEBUG drops to per-message
+    detail (block kinds, lengths, tool names). Raises `RateLimitError` on Anthropic 429s.
+    """
     try:
         from claude_agent_sdk import query  # type: ignore
     except ImportError as e:  # pragma: no cover
         raise RuntimeError("claude-agent-sdk not installed") from e
 
+    role = _role_of(options)
+    model = _option_attr(options, "model")
+    log.info("agent.query start role=%s model=%s prompt_chars=%d", role, model, len(prompt or ""))
+    if log.isEnabledFor(10):  # DEBUG
+        log.debug("agent.query prompt=%s", _truncate(prompt, 800))
+
     result = RunResult()
     parts: list[str] = []
+    msg_count = 0
+    started = time.monotonic()
+    sdk_exc: Exception | None = None
 
-    async for message in query(prompt=prompt, options=options):
-        result.messages.append(message)
-        _accumulate(message, result, parts)
+    try:
+        async for message in query(prompt=prompt, options=options):
+            msg_count += 1
+            result.messages.append(message)
+            _accumulate(message, result, parts)
+            _log_message(message, msg_count)
+    except Exception as e:
+        sdk_exc = e
+
     result.text = "\n".join(p for p in parts if p).strip()
+    duration = time.monotonic() - started
+
+    if sdk_exc is not None:
+        if _looks_like_rate_limit(result.text):
+            log.warning("agent.query role=%s rate-limited (429) after %d msgs in %.2fs", role, msg_count, duration)
+            raise RateLimitError(result.text) from sdk_exc
+        raise sdk_exc
+
+    log.info(
+        "agent.query done  role=%s msgs=%d text_chars=%d tool_calls=%d session=%s err=%s in %.2fs",
+        role, msg_count, len(result.text), len(result.tool_calls),
+        (result.session_id or "")[:8] or "-",
+        result.error or "-",
+        duration,
+    )
+    if not result.text and not result.tool_calls and not result.is_error:
+        log.warning("agent.query returned no text and no tool calls (role=%s) — check block parsing", role)
+    if log.isEnabledFor(10):  # DEBUG
+        log.debug("agent.query final text=%s", _truncate(result.text, 800))
     return result
+
+
+def _log_message(message: Any, idx: int) -> None:
+    if not log.isEnabledFor(10):  # DEBUG
+        return
+    cls = message.__class__.__name__
+    content = _get(message, "content", None)
+    if isinstance(content, list):
+        kinds: list[str] = []
+        text_payloads: list[str] = []
+        for b in content:
+            k = _block_kind(b) or "?"
+            if k == "text":
+                text = _get(b, "text", "") or ""
+                kinds.append(f"text({len(text)})")
+                if text:
+                    text_payloads.append(text)
+            elif k == "tool_use":
+                kinds.append(f"tool_use({_get(b, 'name', '')})")
+            else:
+                kinds.append(k)
+        log.debug("agent.query msg[%d] %s blocks=[%s]", idx, cls, ", ".join(kinds))
+        for t in text_payloads:
+            log.debug("agent.query msg[%d] text=%s", idx, _truncate(t, 800))
+    else:
+        sub = _get(message, "subtype", None)
+        err = _get(message, "is_error", None)
+        # ResultMessage carries the assembled `result` text + a flag for tool-call errors. When the
+        # subprocess reports `is_error=True` the actual error is often inside the `result` field —
+        # surface it at WARNING so it shows up even without DEBUG.
+        result_text = _get(message, "result", None)
+        log.debug("agent.query msg[%d] %s subtype=%s is_error=%s", idx, cls, sub, err)
+        if err and result_text:
+            log.warning(
+                "agent.query msg[%d] %s reports is_error=True; result=%s",
+                idx, cls, _truncate(str(result_text), 800),
+            )
+
+
+def _option_attr(options: Any, key: str) -> Any:
+    return getattr(options, key, None)
+
+
+def _role_of(options: Any) -> str:
+    """Read the role tag stamped onto options by `sdk.build_options`."""
+    return getattr(options, "_app_role", "?") or "?"
+
+
+def _truncate(s: str, n: int) -> str:
+    if not s:
+        return ""
+    if len(s) <= n:
+        return s
+    return f"{s[:n]}…[+{len(s) - n} chars]"
 
 
 def _accumulate(message: Any, result: RunResult, parts: list[str]) -> None:
@@ -62,7 +171,7 @@ def _accumulate(message: Any, result: RunResult, parts: list[str]) -> None:
 
     if isinstance(content, list):
         for block in content:
-            btype = _get(block, "type", None)
+            btype = _block_kind(block)
             if btype == "text":
                 text = _get(block, "text", "") or ""
                 if text:
@@ -75,6 +184,24 @@ def _accumulate(message: Any, result: RunResult, parts: list[str]) -> None:
                         "id": _get(block, "id", None),
                     }
                 )
+
+
+def _block_kind(block: Any) -> str | None:
+    """Classify an SDK content block.
+
+    The SDK yields dataclass instances (TextBlock, ToolUseBlock, ToolResultBlock, ThinkingBlock)
+    that do NOT have a `.type` attribute — the kind is encoded in the class name. Some code paths
+    surface plain dicts with `"type": ...`. Handle both.
+    """
+    if isinstance(block, dict):
+        return block.get("type")
+    cls_name = block.__class__.__name__
+    return {
+        "TextBlock": "text",
+        "ToolUseBlock": "tool_use",
+        "ToolResultBlock": "tool_result",
+        "ThinkingBlock": "thinking",
+    }.get(cls_name) or getattr(block, "type", None)
 
 
 def _get(obj: Any, key: str, default: Any = None) -> Any:

@@ -8,6 +8,7 @@ block (see prompts.CHAT), we surface it as a `ChatAction(kind="propose_skill")`.
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, AsyncIterator
 
 from ..logging import get_logger
@@ -44,12 +45,27 @@ async def stream_chat(
 
     opts = sdk.build_options("chat", resume=session_id, extra_text=user_text)
     prompt = _format_prompt(user_text, history or [])
+    log.info(
+        "chat.stream start session=%s prompt_chars=%d history_turns=%d",
+        (session_id or "")[:8] or "-",
+        len(prompt),
+        len(history or []),
+    )
+    if log.isEnabledFor(10):  # DEBUG
+        log.debug("chat.stream prompt=%s", _runner._truncate(prompt, 800))
+
     accumulated: list[str] = []
+    msg_count = 0
+    tool_count = 0
+    started = time.monotonic()
+
     async for message in query(prompt=prompt, options=opts):
+        msg_count += 1
+        _runner._log_message(message, msg_count)
         content = getattr(message, "content", None)
         if isinstance(content, list):
             for block in content:
-                btype = getattr(block, "type", None) or (block.get("type") if isinstance(block, dict) else None)
+                btype = _runner._block_kind(block)
                 if btype == "text":
                     text = getattr(block, "text", None) or (block.get("text") if isinstance(block, dict) else "")
                     if text:
@@ -57,6 +73,7 @@ async def stream_chat(
                         yield {"event": "token", "text": text}
                 elif btype == "tool_use":
                     name = getattr(block, "name", None) or (block.get("name") if isinstance(block, dict) else "")
+                    tool_count += 1
                     yield {"event": "tool_use", "name": name}
         sid = getattr(message, "session_id", None)
         if sid:
@@ -64,6 +81,16 @@ async def stream_chat(
 
     full = "\n".join(accumulated)
     actions = _detect_actions(full)
+    duration = time.monotonic() - started
+    log.info(
+        "chat.stream done  msgs=%d text_chars=%d tool_calls=%d actions=%d in %.2fs",
+        msg_count, len(full), tool_count, len(actions), duration,
+    )
+    if not full and not tool_count:
+        log.warning("chat.stream returned no text and no tool calls — check block parsing")
+    if log.isEnabledFor(10):  # DEBUG
+        log.debug("chat.stream final text=%s", _runner._truncate(full, 800))
+
     for a in actions:
         yield {"event": "action", "action": a.model_dump()}
     yield {"event": "done", "text": full}

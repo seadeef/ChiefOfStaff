@@ -222,6 +222,21 @@ def _model_for(role: str, task: dict[str, Any] | None) -> str:
     return settings.model_default
 
 
+def _make_stderr_logger(role: str):
+    """Return a callback the SDK invokes for each line of subprocess stderr. We log at WARNING so
+    the line is visible without DEBUG mode — subprocess crashes are exactly the kind of thing you
+    want to see by default."""
+    stderr_log = get_logger("app.agent.sdk.stderr")
+
+    def _cb(line: str) -> None:
+        line = line.rstrip("\n")
+        if not line:
+            return
+        stderr_log.warning("[%s/cli] %s", role, line)
+
+    return _cb
+
+
 def _persona() -> str:
     """Load the agent-side persona file. Intentionally NOT `.claude/CLAUDE.md` — that path would
     also be read by the Claude Code harness if someone opens this repo, which would hijack the
@@ -277,10 +292,37 @@ def build_options(
         "allowed_tools": allowed_tools,
         "permission_mode": "default",
         "max_turns": max_turns or defaults.get("max_turns", 8),
+        # Capture stderr from the bundled `claude` subprocess. Without this, when the subprocess
+        # exits non-zero the SDK only surfaces "Check stderr output for details" and the actual
+        # error is lost. Route every line through our logger tagged with the role.
+        "stderr": _make_stderr_logger(role),
     }
     if task and task.get("id"):
         opts_kwargs["can_use_tool"] = approvals.intercept(task["id"])
     if resume:
         opts_kwargs["resume"] = resume
 
-    return ClaudeAgentOptions(**opts_kwargs)
+    options = ClaudeAgentOptions(**opts_kwargs)
+
+    # Stamp the role onto the options object so `_runner` can label log lines.
+    try:
+        object.__setattr__(options, "_app_role", role)
+    except Exception:  # pragma: no cover  — frozen dataclass safety net
+        pass
+
+    log.info(
+        "agent.options role=%s model=%s tools=%d mcp_servers=%d max_turns=%d gated=%s resume=%s",
+        role,
+        opts_kwargs["model"],
+        len(allowed_tools),
+        len(opts_kwargs["mcp_servers"]),
+        opts_kwargs["max_turns"],
+        bool(opts_kwargs.get("can_use_tool")),
+        (resume or "")[:8] or "-",
+    )
+    if log.isEnabledFor(10):  # DEBUG
+        log.debug("agent.options allowed_tools=%s", allowed_tools)
+        log.debug("agent.options mcp_servers=%s", sorted(opts_kwargs["mcp_servers"].keys()))
+        log.debug("agent.options system_prompt_chars=%d", len(opts_kwargs["system_prompt"] or ""))
+
+    return options
