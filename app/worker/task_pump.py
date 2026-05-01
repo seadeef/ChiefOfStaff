@@ -23,10 +23,12 @@ from typing import Any
 from sqlalchemy import select
 
 from ..agent import events
+from ..agent._runner import RateLimitError
 from ..agent.executor import resume_executor, run_executor
 from ..agent.memory_extractor import run_memory_extractor
 from ..agent.planner import run_planner
 from ..agent.triage import run_triage
+from ..config import get_settings
 from ..db.engine import session_scope
 from ..db.models import IngestedMessage, PendingAction, Task
 from ..logging import get_logger
@@ -39,15 +41,40 @@ log = get_logger(__name__)
 
 _running_task_lock = asyncio.Lock()
 
+# When triage hits a 429, pause all agent calls until this monotonic-time deadline.
+_rate_limit_cooldown_until: float = 0.0
+_RATE_LIMIT_BACKOFF_SECONDS = 60.0
+
 
 async def tick() -> dict[str, Any]:
+    if not get_settings().auto_agent:
+        return {"triaged": 0, "advanced": 0, "auto_agent": False}
+    if _rate_limit_cooling_down():
+        log.debug("tick: skipping (rate-limit cooldown for %.0fs more)", _rate_limit_cooldown_until - asyncio.get_event_loop().time())
+        return {"triaged": 0, "advanced": 0, "cooldown": True}
     triaged = await _triage_pass(batch=10)
     advanced = await _advance_tasks(batch=5)
     return {"triaged": triaged, "advanced": advanced}
 
 
+def _rate_limit_cooling_down() -> bool:
+    return _rate_limit_cooldown_until > asyncio.get_event_loop().time()
+
+
+def _trigger_rate_limit_cooldown() -> None:
+    global _rate_limit_cooldown_until
+    _rate_limit_cooldown_until = asyncio.get_event_loop().time() + _RATE_LIMIT_BACKOFF_SECONDS
+    log.warning("rate-limit cooldown engaged for %ds", int(_RATE_LIMIT_BACKOFF_SECONDS))
+
+
 # ─── triage pass ─────────────────────────────────────────────────────────
 async def _triage_pass(batch: int = 10) -> int:
+    """Triage pending messages one at a time.
+
+    We deliberately flip `triage_state` to `in_progress` PER-MESSAGE (just before run_triage)
+    rather than for the whole batch up front. That way a 429 partway through leaves the
+    unprocessed messages still in `pending` so the next tick (after cooldown) picks them up.
+    """
     with session_scope() as db:
         rows = (
             db.execute(
@@ -60,15 +87,27 @@ async def _triage_pass(batch: int = 10) -> int:
             .all()
         )
         messages = [_msg_to_dict(r) for r in rows]
-        for r in rows:
-            r.triage_state = "in_progress"
 
     count = 0
     for msg in messages:
+        # Claim this one (pending → in_progress) atomically.
+        with session_scope() as db:
+            m = db.get(IngestedMessage, msg["id"])
+            if not m or m.triage_state != "pending":
+                continue
+            m.triage_state = "in_progress"
         try:
             result = await run_triage(msg)
             _apply_triage(msg, result)
             count += 1
+        except RateLimitError as e:
+            log.warning("triage rate-limited on msg %s; reverting to pending and pausing pass", msg["id"])
+            with session_scope() as db:
+                m = db.get(IngestedMessage, msg["id"])
+                if m and m.triage_state == "in_progress":
+                    m.triage_state = "pending"
+            _trigger_rate_limit_cooldown()
+            break  # don't burn more calls into the rate-limit window
         except Exception as e:  # pragma: no cover
             log.exception("triage failed for msg %s: %s", msg["id"], e)
             with session_scope() as db:
@@ -142,6 +181,11 @@ async def _advance_tasks(batch: int = 5) -> int:
                 did = await handler(tid)
                 if did:
                     processed += 1
+            except RateLimitError:
+                # Don't fail the task; let the next tick retry once the cooldown clears.
+                log.warning("advance %s %s rate-limited; pausing", state, tid)
+                _trigger_rate_limit_cooldown()
+                return processed
             except Exception as e:  # pragma: no cover
                 log.exception("advance %s %s failed: %s", state, tid, e)
                 with session_scope() as db:

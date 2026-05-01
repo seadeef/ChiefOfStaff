@@ -31,17 +31,21 @@ def _gc_rag() -> int:
     removed = 0
     store = get_store()
     with session_scope() as db:
-        rag_rows = db.execute(select(RagDocument)).scalars().all()
         live_message_ids = {
             m.id for m in db.execute(select(IngestedMessage)).scalars().all()
         }
-    for r in rag_rows:
-        meta = r.metadata_json or {}
+        # Materialize (id, metadata) tuples while still in the session so the deletion loop below
+        # doesn't try to lazy-load attributes on detached ORM instances.
+        candidates = [
+            (r.id, r.metadata_json or {})
+            for r in db.execute(select(RagDocument)).scalars().all()
+        ]
+    for rag_id, meta in candidates:
         mid = meta.get("ingested_message_id")
         if mid and mid not in live_message_ids:
             try:
-                store.delete(r.id)
+                store.delete(rag_id)
                 removed += 1
             except Exception as e:  # pragma: no cover
-                log.warning("rag gc failed for %s: %s", r.id, e)
+                log.warning("rag gc failed for %s: %s", rag_id, e)
     return removed

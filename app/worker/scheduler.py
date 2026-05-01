@@ -35,6 +35,12 @@ class _Scheduler:
         self._scheduler = AsyncIOScheduler(timezone=settings.user_tz)
         s = self._scheduler
 
+        if not settings.auto_agent:
+            log.warning(
+                "auto_agent=false: task_pump self-skips and skill cron schedules will NOT register. "
+                "Chat endpoint still works; user-initiated agent calls still fire."
+            )
+
         s.add_job(_wrap_async(task_pump.tick), "interval", seconds=settings.task_pump_seconds, id="task_pump")
         s.add_job(_sync_call(monitor_loop.tick), "interval", seconds=settings.monitor_loop_seconds, id="monitor")
         s.add_job(_sync_call(skill_loader.sync_from_disk), "interval", seconds=settings.skill_reload_seconds, id="skill_reload")
@@ -65,6 +71,9 @@ class _Scheduler:
             except Exception:
                 pass
         if not cron:
+            return
+        if not get_settings().auto_agent:
+            log.debug("auto_agent=false: not registering cron for skill %s (%s)", slug, cron)
             return
         try:
             from apscheduler.triggers.cron import CronTrigger
